@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+.Python
+venv/
+.venv/
+env/
+.env
+
+# Jupyter
+.ipynb_checkpoints/
+
+# 模型缓存（ HuggingFace / local模型）
+.cache/
+models/
+
+# 音频和视频文件（不纳入版本控制）
+data/audio/*.mp3
+data/audio/*.wav
+data/audio/*.m4a
+data/audio/*.flac
+data/video/
+*.mp4
+*.avi
+*.mkv
+
+# 转录输出（生成文件，可按需保留或加入.gitignorekeep）
+data/output/*.srt
+data/output/*.txt
+data/output/*.json
+
+# 测试文件
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
