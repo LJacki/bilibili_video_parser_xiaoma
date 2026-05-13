@@ -225,3 +225,108 @@ if dir_path:
 ```
 media/bilibili-audio-transcription
 ```
+
+---
+
+## 视频学习工作流（Obsidian 笔记积累）
+
+从 B 站视频提取知识、沉淀为 Obsidian 笔记的完整流程。
+
+### 流程概览
+
+```
+收到视频链接
+    ↓
+1. 下载音频（yt-dlp）
+    ↓
+2. Whisper 转录（文本）
+    ↓
+3. 文本分析 + 知识点提取
+    ↓
+4. 创建 Obsidian 笔记（源笔记 + 关联笔记）
+    ↓
+5. 更新索引（00 - Index.md）
+    ↓
+6. Git 提交
+```
+
+### 详细步骤
+
+#### Step 1：下载音频
+```bash
+yt-dlp -x --audio-format mp3 --audio-quality 0 \
+  -o "data/audio/%(title)s.%(ext)s" "<B站视频URL>"
+```
+
+#### Step 2：检查音频时长
+```bash
+ffprobe -v error -show_entries format=duration \
+  -of default=noprint_wrappers=1:nokey=1 "音频文件路径"
+```
+
+- **< 10 分钟**：无需切分，直接转录
+- **> 10 分钟**：按 ~550s 切分多个 chunk，用 `transcribe_chunks.py`
+
+#### Step 3：转录
+```bash
+# 短音频（<10min）直接用内联命令
+source venv/bin/activate
+python -c "
+from faster_whisper import WhisperModel
+model = WhisperModel('medium', device='cuda', compute_type='float16')
+segments, info = model.transcribe('音频路径', beam_size=1, language='zh')
+for s in list(segments):
+    print(f'[{s.start:.1f}-{s.end:.1f}] {s.text.strip()}')
+"
+```
+
+#### Step 4：分析 + 创建 Obsidian 笔记
+
+笔记规范：
+- **Frontmatter** 必须包含：`type`、`source`（B站链接）、`title`、`creator`、`date`、`tags`
+- **来源标注**：每个笔记必须注明视频 URL 和创作者
+- **双向链接**：与其他相关笔记使用 `[[笔记名]]` 链接
+- **元数据**：记录原始音频路径、转录片段数、时长、模型配置
+
+#### Step 5：Obsidian 笔记库结构
+```
+Obsidian AI Vault/
+├── 00 - Index.md                    # 索引入口（更新此文件）
+├── <视频主题>.md                   # 主笔记（源笔记）
+└── <关联概念>.md                   # 关联概念笔记（如多智能体协作等）
+```
+
+### 已创建笔记
+
+| 笔记 | 来源视频 | 日期 |
+|------|---------|------|
+| [[Hermes v0.13 看板（Kanban）实测]] | BV1b35G6sEdM | 2026-05-13 |
+| [[多智能体协作（Multi-Agent Collaboration）]] | 关联概念 | 2026-05-13 |
+
+### Obsidian Vault 路径
+```
+/mnt/d/AIGC_ENV/AI_Project/Obsidian AI Vault/
+```
+
+### 笔记质量标准
+
+每篇笔记需包含：
+- ✅ 来源视频 URL（B站链接）
+- ✅ 创作者信息
+- ✅ 核心概念定义
+- ✅ 关键操作步骤
+- ✅ 适用场景 / 不适用场景
+- ✅ WikiLink 与其他笔记的双向关联
+- ✅ 元数据（音频路径、片段数、时长、转录模型）
+- ✅ 相关参考资料
+
+### Git 提交规范
+```bash
+# 每次新增笔记后提交
+git add .
+git commit -m "笔记: <视频/主题名>
+
+- 来源: <B站链接>
+- 核心概念: <1-2句>
+- 关联笔记: <相关笔记名>"
+```
