@@ -20,6 +20,8 @@ data/audio/*.mp3
 data/audio/*.wav
 data/audio/*.m4a
 data/audio/*.flac
+data/audio/**/*.mp3
+data/audio/**/*.wav
 data/video/
 *.mp4
 *.avi
