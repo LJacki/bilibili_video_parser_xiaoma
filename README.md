@@ -2,9 +2,7 @@
 
 将 B 站视频的音频提取并转录为文字（字幕 SRT + 纯文本 TXT）。
 
-**视频**: https://www.bilibili.com/video/BV1tj411m7Un/
-**内容**: 都市神豪系统流小说（约55分钟有声书）
-**状态**: ✅ 已完成，1960片段，零错误，5.3分钟
+**统一 CLI 脚本**，支持本地音频和 B站 URL，自动切分、一键转录。
 
 ---
 
@@ -13,9 +11,9 @@
 ```
 bilibili_video_parser/
 ├── README.md                  # 本文档
-├── transcribe.py              # 早期测试脚本（已废弃）
-├── transcribe_chunks.py       # ✅ 当前使用的转录脚本
+│   ├── transcribe.py            # ✅ 统一 CLI 转录脚本
 ├── venv/                     # Python 虚拟环境
+├── scratchpad.md              # 随手记
 └── data/
     ├── audio/
     │   ├── BV1tj411m7Un.mp3       # 原始音频（78MB，约55分钟）
@@ -73,47 +71,59 @@ cd /mnt/d/AIGC_ENV/AI_Project/bilibili_video_parser
 source venv/bin/activate
 ```
 
-### 2. 切分音频（如果尚未切分）
+### 2. 执行转录
+
 ```bash
-# 查时长
-ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 input.mp3
+# 本地音频文件
+python transcribe.py --audio video.mp3 --output data/output/BVxxx
 
-# 切分为 ~550s 每段（每段约10MB）
-ffmpeg -y -i input.mp3 -ss 0    -t 550 -acodec copy chunk_0.mp3
-ffmpeg -y -i input.mp3 -ss 550  -t 550 -acodec copy chunk_1.mp3
-ffmpeg -y -i input.mp3 -ss 1100 -t 550 -acodec copy chunk_2.mp3
-ffmpeg -y -i input.mp3 -ss 1650 -t 550 -acodec copy chunk_3.mp3
-ffmpeg -y -i input.mp3 -ss 2200 -t 550 -acodec copy chunk_4.mp3
-ffmpeg -y -i input.mp3 -ss 2750 -t 550 -acodec copy chunk_5.mp3
+# B站URL（自动下载音频+转录）
+python transcribe.py --url "https://www.bilibili.com/video/BVxxx?p=14" --output data/output/BVxxx_p14
+
+# 长视频调整chunk大小（默认20分钟，beam=1安全值）
+python transcribe.py --audio long.mp3 --output data/output/xxx --chunk-minutes 15
 ```
 
-### 3. 执行转录
-```bash
-python transcribe_chunks.py
-```
+**CLI 参数**:
 
-### 4. 输出
+| 参数 | 说明 | 默认值 |
+|------|------|--------|
+| `--audio` | 本地音频文件路径 | - |
+| `--url` | B站视频URL（与--audio互斥） | - |
+| `--output` | 输出文件前缀（必填） | - |
+| `--chunk-minutes` | 单个chunk最大分钟数 | 20 |
+| `--model` | Whisper模型规格 | medium |
+| `--device` | 推理设备 | cuda |
+| `--language` | 音频语言 | zh |
+| `--keep-chunks` | 保留切分后的chunk文件 | 不保留 |
+
+### 3. 输出
+
 ```
-[1/3] 加载模型 medium ...
-[1/3] 模型加载完成，耗时 130.2秒
-[2/3] 开始转录 6 个 chunk ...
-  [1/6] chunk_0.mp3 (offset=0s) ... 完成: 298片段, 0m33s, lang=zh
-  [2/6] chunk_1.mp3 (offset=550s) ... 完成: 341片段, 0m30s, lang=zh
-  [3/6] chunk_2.mp3 (offset=1100s) ... 完成: 348片段, 0m33s, lang=zh
-  [4/6] chunk_3.mp3 (offset=1650s) ... 完成: 326片段, 0m30s, lang=zh
-  [5/6] chunk_4.mp3 (offset=2200s) ... 完成: 339片段, 0m30s, lang=zh
-  [6/6] chunk_5.mp3 (offset=2750s) ... 完成: 308片段, 0m30s, lang=zh
-[3/3] 合并 1960 个片段，写入文件 ...
+==================================================
+[1/4] 获取音频
+  时长: 14m6s (847秒)
+
+[2/4] 切分音频（阈值: 20分钟/chunk）
+  无需切分（14m6s ≤ 20m0s），单chunk转录
+
+[3/4] 加载模型 medium ...
+      模型加载完成，耗时 136.4秒
+
+      开始转录 1 个 chunk ...
+  [1/1] ... 完成: 527片段, 0m46s
+
+[4/4] 合并 527 个片段，写入文件 ...
 
 ==================================================
  转录完成
-  总片段数 : 1960
-  模型加载 : 130.2秒
-  转录耗时 : 188.7秒
-  总  耗 时 : 318.9秒 (5.3分钟)
-  SRT 路径 : data/output/BV1tj411m7Un.srt
-  TXT 路径 : data/output/BV1tj411m7Un.txt
-  元数据   : data/output/BV1tj411m7Un_meta.json
+  总片段数 : 527
+  模型加载 : 136.4秒
+  转录耗时 : 46.6秒
+  总  耗 时 : 183.0秒 (3.0分钟)
+  SRT 路径 : data/output/BVxxx.srt
+  TXT 路径 : data/output/BVxxx.txt
+  元数据   : data/output/BVxxx_meta.json
 ==================================================
 ```
 
@@ -211,11 +221,8 @@ if dir_path:
 
 ## 文件说明
 
-### transcribe.py（废弃）
-早期测试脚本，用于验证转录可行性。使用 medium 模型、CPU 模式、`beam_size=5`、`vad_filter=True`。仅用于1分钟测试音频验证。
-
-### transcribe_chunks.py（当前使用）
-生产级转录脚本，顺序处理所有chunk，支持错误隔离、进度显示、元数据记录。
+### transcribe.py
+统一 CLI 转录脚本。支持 `--audio` 本地文件和 `--url` B站链接，自动判断是否切分（默认20分钟阈值），输出 SRT/TXT/JSON。
 
 ---
 
@@ -330,3 +337,30 @@ git commit -m "笔记: <视频/主题名>
 - 核心概念: <1-2句>
 - 关联笔记: <相关笔记名>"
 ```
+
+---
+
+## 更新日志
+
+### 2026-05-15 — v2.0 重构
+
+**统一 CLI 脚本**
+- 合并 `transcribe_chunks.py` / `transcribe_p14.py` / 旧 `transcribe.py` 为单一 `transcribe.py`
+- 新增 `--audio` / `--url` CLI 参数，一键转录
+- 新增自动切分：超过 chunk-minutes 阈值自动 ffmpeg 切分
+- 新增 `--url` 模式：自动 yt-dlp 下载B站音频
+- 默认 chunk 阈值从 9 分钟提到 20 分钟（beam=1 实测安全）
+- 删除重复脚本 (-674 行)
+
+**新增视频转录**
+- BV1bMRpBmEPE 第14集「Hermes Agent 最佳实践」— 527片段，3.1分钟
+- 创建 Obsidian 笔记：[[Hermes Agent 最佳实践（11条）]]
+
+**修复**
+- `.gitignore` 覆盖 `data/audio/**/*.mp3` 子目录
+
+### 2026-05-13 — v1.0 初始版本
+- BV1tj411m7Un（55分钟有声书）— 1960片段，5.3分钟
+- BV1b35G6sEdM（Hermes Kanban实测）— 253片段
+- 踩坑：beam_size≥3 超时，CUDA非线程安全，language显式指定
+- 建立 Obsidian 工作流
